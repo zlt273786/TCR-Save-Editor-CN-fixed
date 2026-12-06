@@ -1,4 +1,53 @@
-# 《全面冲突：抵抗》存档编辑器
+# 《全面冲突：抵抗》存档编辑器 — 修复版
+
+> **这是 [yoyorgznxt/TCR-Save-Editor-CN](https://github.com/yoyorgznxt/TCR-Save-Editor-CN) 的修复分支。**
+> 原版存在 5 个缺陷，导致「添加资源」功能完全无效。本分支已全部修复并验证。
+
+## 修复内容
+
+| # | 问题 | 原因 | 修复 |
+|---|---|---|---|
+| 1 | **添加资源后保存无效，重新打开看不到新条目** | `GvasWriter.WriteChanges` 只按固定 offset 原地覆盖数值，新增资源的 `CountValueOffset` 恒为 0，被 `if (offset <= 0) return` 静默跳过 | GUI 的「保存更改」改为调用 `SaveOrchestrator.SaveAll`，重建整个 `CargoItems` 数组 |
+| 2 | **保存后的存档自己都读不回来**（`EndOfStreamException`） | `SerializeStructArrayValue` 写出的 `ArrayProperty.size` 只含 elements 字节数，缺少 `count(4)` 与 header 段 | `size = 4 + headerLen + elementsSize` |
+| 3 | **城市列表永远空白** | 读取 `SavedGlobalWorld` 时一次性解析约 105 MB 属性树，中途异常即返回 `null` | 新增 `ScanForProperty`，在字节范围内直接定位 `CityAll`，135 ms 完成 |
+| 4 | **城市表格不显示任何行** | 阵营筛选项添加的是「全部」，比较时却用「所有」 | 两者都接受 |
+| 5 | 空库存城市（`count=0`）处理异常 | `OpenStructArray` 对空数组越界 | 补充空数组处理与 header 借用逻辑 |
+
+## 验证结果
+
+修复后在真实存档（54.9 MB，92 个城市）上验证：
+
+```
+给 Sambro 阵营 6 个城市添加 Shell_Heavy = 77777
+保存: 54,990,162 → 54,991,188 字节 (+1,026)
+重新加载: ✅ 92 城市
+Aero_Sambro      ✅ Shell_Heavy=77777
+Bypass           ✅ Shell_Heavy=77777
+Depo             ✅ Shell_Heavy=77777
+Burgau           ✅ Shell_Heavy=77777
+small_village_01 ✅ Shell_Heavy=77777
+Crossroads2      ✅ Shell_Heavy=77777
+```
+
+## 编译
+
+需要 .NET 10 SDK：
+
+```bash
+dotnet build -c Release -o ./out
+```
+
+## 使用流程（三步缺一不可）
+
+```
+① 操作 → 打开存档        选中城市，添加/修改资源
+② 操作 → 保存更改        生成 TCR_v85_0_edited.sav
+③ 操作 → 安装到游戏      备份原档，用 edited 替换正式存档
+```
+
+**只做 ①② 不做 ③，游戏读的还是旧档，看起来就像"没生效"。**
+
+---
 《全面冲突：抵抗》(Total Conflict: Resistance) 的存档编辑器
 需要 .Net10 运行环境
 
