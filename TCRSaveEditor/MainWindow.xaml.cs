@@ -141,6 +141,9 @@ namespace TCRSaveEditor
                         Factions.Add(faction);
 
                     FactionFilterCombo.SelectedIndex = 0; // triggers SelectionChanged -> populates FilteredCities
+
+                    // 填充资源下拉列表：从 WorldTradePrices 读取所有合法资源名，附带中文
+                    PopulateResourceChoices(dlg.FileName);
                 }
                 catch (Exception ex)
                 {
@@ -168,18 +171,53 @@ namespace TCRSaveEditor
             }
         }
 
+        /// <summary>用存档里的 WorldTradePrices 填充资源下拉列表（带中文名）</summary>
+        private void PopulateResourceChoices(string savePath)
+        {
+            NewResourceNameBox.Items.Clear();
+            try
+            {
+                var names = TCRSaveEditor.Services.ResourceCatalogBuilder.BuildFromFile(savePath);
+                foreach (var n in names)
+                {
+                    NewResourceNameBox.Items.Add(new ResourceChoice
+                    {
+                        Name = n,
+                        Chinese = ResourceNames.GetChinese(n),
+                        Display = ResourceNames.ToDisplay(n)
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                // 拿不到清单时不阻塞主流程，用户仍可手输
+                System.Diagnostics.Debug.WriteLine($"PopulateResourceChoices failed: {ex.Message}");
+            }
+        }
+
+        /// <summary>从下拉框/输入框里取出纯英文资源名</summary>
+        private string GetTypedResourceName()
+        {
+            if (NewResourceNameBox.SelectedItem is ResourceChoice rc && !string.IsNullOrEmpty(rc.Name))
+                return rc.Name;
+
+            var raw = (NewResourceNameBox.Text ?? "").Trim();
+            if (raw.Length == 0) return "";
+            var idx = raw.IndexOf("  —  ", StringComparison.Ordinal);
+            return idx > 0 ? raw.Substring(0, idx).Trim() : raw;
+        }
         private void AddResource_Click(object sender, RoutedEventArgs e)
         {
             if (CitiesGrid.SelectedItem is City city)
             {
-                var name = NewResourceNameBox.Text?.Trim();
+                var name = GetTypedResourceName();
                 if (string.IsNullOrEmpty(name))
                 {
                     MessageBox.Show("请输入资源名称。");
                     return;
                 }
                 city.Resources.Add(new Resource { Name = name, Count = 0 });
-                NewResourceNameBox.Clear();
+                NewResourceNameBox.Text = string.Empty;
             }
             else
             {

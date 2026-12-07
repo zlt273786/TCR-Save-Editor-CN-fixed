@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -58,7 +58,22 @@ namespace TCRSaveEditor.Services
                     continue;
                 }
 
-                string name = Encoding.ASCII.GetString(nameNode.RawValue, 0, nameNode.RawValue.Length - 1);
+                // RawValue 是完整的 FString 序列化：int32 长度 + 字符 + \0
+                // 原代码直接从头取，导致资源名前面带上 4 字节长度前缀（垃圾字符）
+                string name;
+                var raw = nameNode.RawValue;
+                if (raw.Length >= 5)
+                {
+                    int declared = BitConverter.ToInt32(raw, 0);
+                    if (declared > 0 && raw.Length >= 4 + declared)
+                        name = Encoding.ASCII.GetString(raw, 4, declared - 1);
+                    else
+                        name = Encoding.ASCII.GetString(raw, 0, raw.Length - 1);
+                }
+                else
+                {
+                    name = "";
+                }
                 if (string.IsNullOrWhiteSpace(name))
                 {
                     skippedEmptyName++;

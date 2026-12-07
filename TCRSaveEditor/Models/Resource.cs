@@ -11,8 +11,11 @@ namespace TCRSaveEditor.Models
         public string Name
         {
             get => _name;
-            set { _name = value; OnPropertyChanged(nameof(Name)); }
+            set { _name = value; OnPropertyChanged(nameof(Name)); OnPropertyChanged(nameof(DisplayName)); }
         }
+
+        /// <summary>列表中显示用：英文名 — 中文名</summary>
+        public string DisplayName => ResourceNames.ToDisplay(_name);
 
         public int Count
         {
